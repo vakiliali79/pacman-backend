@@ -1,0 +1,28 @@
+# Arena Server process supervisor (one unit instance per UDP port).
+# Nakama does not start Arena Servers: systemd (or Compose `restart: always`)
+# does, and each process registers itself via arena_server_heartbeat.
+#   systemctl enable --now arena-server@7777 arena-server@7778 ...
+# NOT installed anywhere in Phase 0.
+[Unit]
+Description=Pacman Arena - Arena Server on UDP %i
+After=network-online.target
+
+[Service]
+User=arena
+EnvironmentFile=/etc/pacman-arena/secrets.env
+ExecStart=/opt/pacman-arena/arena-server --headless -- --transport=enet --port=%i \
+  --server-id=%H-%i --register --nakama-host=127.0.0.1 --nakama-port=7350 \
+  --http-key=${NAKAMA_RUNTIME_HTTP_KEY} --secret=${ARENA_TICKET_SECRET} \
+  --public-host=${ARENA_PUBLIC_HOST} --capacity-slots=128
+Restart=always
+RestartSec=2
+# Graceful deploys: SIGTERM -> drain (Phase 6 maps SIGTERM to drain mode).
+TimeoutStopSec=600
+MemoryMax=512M
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

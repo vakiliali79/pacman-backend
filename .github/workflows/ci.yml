@@ -1,0 +1,43 @@
+name: ci
+on:
+  push:
+  pull_request:
+
+jobs:
+  go:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: nakama
+    env:
+      GOTOOLCHAIN: auto   # go.mod pins the toolchain Nakama itself was built with
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: nakama/go.mod
+          cache-dependency-path: nakama/go.sum
+      - run: go vet ./...
+      - run: go test -race ./...
+      - name: Build plugin (same toolchain + nakama-common as the pinned Nakama release)
+        run: go build -trimpath -buildmode=plugin -o arena.so .
+
+  migrations:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: ci
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: up -> down -> up
+        env:
+          PGPASSWORD: ci
+        run: |
+          for f in migrations/*.up.sql; do psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f "$f"; done
+          for f in $(ls -r migrations/*.down.sql); do psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f "$f"; done
+          for f in migrations/*.up.sql; do psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f "$f"; done

@@ -1,6 +1,6 @@
 # 10 — Deployment Architecture (Linux VPS)
 
-Status: **DRAFT — awaiting approval**
+Status: **Updated after Phase 0** — capacity figures are measured (see §7); nothing is deployed to the VPS yet.
 
 ## 1. Target
 
@@ -35,8 +35,8 @@ Internet
 |---------|-------|-------|
 | `postgres` | `postgres:<pinned major>` | Volume `pgdata`; tuned `shared_buffers`≈1 GB, `max_connections` small; healthcheck `pg_isready`. |
 | `migrate` | `postgres` (psql one-shot) | Runs `migrations/*.up.sql` for schema `arena`; `nakama` depends on it completing. |
-| `nakama` | built from `deploy/nakama.Dockerfile`: stage 1 `heroiclabs/nakama-pluginbuilder:<same version>` builds `arena.so`; stage 2 `heroiclabs/nakama:<pinned>` | Runs `nakama migrate up` then starts with `config/nakama.yml`; secrets via env file. |
-| `arena-server` | built in `pacman-client` CI: `debian-slim` + exported headless Godot binary + `.pck` | `network_mode` with explicit UDP port per replica; env: `ARENA_PORT`, `ARENA_REGION`, `NAKAMA_URL=http://nakama:7350`, `NAKAMA_HTTP_KEY`, `TICKET_SECRET`, `MAX_MATCHES`; `restart: unless-stopped`; memory limit per replica. |
+| `nakama` | built from `deploy/nakama.Dockerfile`: stage 1 `heroiclabs/nakama-pluginbuilder:3.42.0` builds `arena.so`; stage 2 `heroiclabs/nakama:3.42.0` (plugin and server must share the exact Go toolchain — Phase 0 verified 3.42.0 + Go 1.27.3) | Runs `nakama migrate up` then starts with `config/nakama.yml`; secrets via env file. |
+| `arena-server` | built in `pacman-client` CI: `debian-slim` + exported headless Godot binary + `.pck` | Started and restarted by Compose/systemd (Nakama never starts processes; they self-register by heartbeat); explicit UDP port per replica; env: `ARENA_PORT`, `ARENA_REGION`, `NAKAMA_URL=http://nakama:7350`, `NAKAMA_HTTP_KEY`, `TICKET_SECRET`, `MAX_MATCHES`; `restart: unless-stopped`; memory limit per replica. |
 | `caddy` | `caddy:<pinned>` | Automatic Let's Encrypt; reverse-proxies `api.<domain>` → `nakama:7350` (gRPC-gateway HTTP + WebSocket). |
 | `prometheus`, `grafana` | optional profile | Scrape Nakama metrics, node exporter, Arena Server metrics (exposed via Nakama heartbeat or a tiny text endpoint later). |
 
@@ -84,14 +84,19 @@ pacman-client (GitHub Actions)                     pacman-backend (GitHub Action
 * **Hardening:** SSH keys only, no root login, `ufw` default deny, `fail2ban` for SSH, unattended security upgrades, Docker daemon not exposed, containers run as non-root, read-only root FS where possible, resource limits on every container.
 * **Abuse:** Caddy rate limit on auth endpoints; Nakama per-user RPC rate limits in hooks; UDP flood mitigation via provider firewall + per-IP connection limits in Arena Server.
 
-## 7. Capacity planning (to be validated in Phase 0/6 load tests)
+## 7. Capacity planning (measured in Phase 0 — not yet on the target VPS)
 
-| Component | Estimate on 4 vCPU / 8 GB |
-|-----------|---------------------------|
-| Arena Servers (4 × 16 matches × 8 players) | ≤ 512 concurrent players in matches |
-| Nakama | thousands of connected sessions; not the bottleneck at this scale |
-| Postgres | < 100 writes/s at peak (results + runs) |
-| Bandwidth | 512 players × ~7 KB/s ≈ 3.6 MB/s ≈ 29 Mbit/s |
+Measured on a 4-vCPU Xeon @ 2.1 GHz build host (pacman-client `docs/phase0-report.md` §5):
+
+| Quantity | Measured | Notes |
+|---|---|---|
+| Arena Server RSS | ~101 MB per process, flat from 0 to 64 matches | engine baseline dominates; ~49 KB engine heap per match |
+| CPU per 8-player match | ~0.7 % of one core (incl. ENet I/O); idle process 1.3 % | slope from 1 → 32 matches |
+| Verified concurrent matches | **32 matches / 256 players per process** with healthy client metrics | 64 inconclusive (load generator saturated the same host) |
+| Bandwidth | ~0.3 Mbit/s per 8-player match (server egress incl. IP/UDP headers) | ENet, 30 Hz snapshots |
+| Nakama relay (if the socket were used for gameplay) | +5 % of a core per match | reason the socket is meta-only |
+
+**No capacity beyond these figures is claimed.** The Phase 6 load test on the chosen VPS type, with a separate load-generator machine, sets the production values for `capacity_slots`, processes per vCPU, and the VPS size. Until then, a provisional plan for a 4-vCPU VPS is 2 Arena Server processes × 32 matches = 512 players in matches, with the rest of the CPU left to Nakama and PostgreSQL.
 
 ## 8. Scale-out path (no redesign needed)
 

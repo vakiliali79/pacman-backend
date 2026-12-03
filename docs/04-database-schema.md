@@ -1,6 +1,6 @@
 # 04 — Database Schema
 
-Status: **DRAFT — awaiting approval**  ·  AD-5: Nakama's PostgreSQL database, our tables in schema `arena`
+Status: **Approved; Phase 0 created only the `arena` schema + migration table (`migrations/0001_init`)**. Tables arrive with their features (Phase 5+).  ·  AD-5: Nakama's PostgreSQL database, our tables in schema `arena`
 
 ## 1. Ownership
 
