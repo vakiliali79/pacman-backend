@@ -263,7 +263,7 @@ Leaderboard metadata holds `{level_reached, run_id}` so entries link back to the
 5. Write leaderboard records; release `reserved_slots` on `arena_server`.
 6. Commit, then send Nakama notifications.
 
-**Replay verification:** run row `pending` → Arena Server verifier claims with `UPDATE … SET status='verifying' … WHERE id = (SELECT id … FOR UPDATE SKIP LOCKED LIMIT 1) RETURNING …` (via RPC) → re-simulates → posts verdict → `verified` + leaderboard write, or `rejected` + `audit_event`.
+**Replay verification:** (client Phase 2 note: offline replays name a level *set* such as `classic:v1`, which the verifier expands into the level sequence, and carry one of three difficulty rulesets; leaderboard verification accepts only the default ruleset (Normal) — `ReplayVerifier.allowed_difficulties` — so Easy/Hard runs are rejected with `ruleset_not_allowed` and stay local.) Run row `pending` → Arena Server verifier claims with `UPDATE … SET status='verifying' … WHERE id = (SELECT id … FOR UPDATE SKIP LOCKED LIMIT 1) RETURNING …` (via RPC) → re-simulates → posts verdict → `verified` + leaderboard write, or `rejected` + `audit_event`.
 
 ## 6. Retention & privacy
 * Match replays kept 30 days (ranked: 90 days); single-player replays of leaderboard-top entries kept while on the board.
