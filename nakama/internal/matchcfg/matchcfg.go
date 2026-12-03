@@ -13,6 +13,10 @@ const (
 	ModeArenaFFA = 1
 )
 
+// CurrentSimVersion must equal SimVersion.SIM_VERSION in pacman-client
+// (src/core/version.gd). Arena Servers reject tickets for any other version.
+const CurrentSimVersion = 2
+
 type Config struct {
 	SimVersion  uint16
 	Mode        uint8

@@ -13,7 +13,7 @@ import (
 var secret = []byte("interop-test-secret")
 
 func TestSignVerifyRoundTrip(t *testing.T) {
-	cfg := matchcfg.Config{SimVersion: 1, Mode: 1, Seed: -987654321, PlayerCount: 8, GhostCount: 4}
+	cfg := matchcfg.Config{SimVersion: matchcfg.CurrentSimVersion, Mode: 1, Seed: -987654321, PlayerCount: 8, GhostCount: 4}
 	p := Payload{V: 1, Kid: 1, MatchID: "m", UserID: "u", Slot: 3, ServerID: "s",
 		Cfg: base64.StdEncoding.EncodeToString(cfg.Bytes()), Exp: time.Now().Add(TTL).Unix()}
 	tk, err := Sign(p, secret)
@@ -38,8 +38,8 @@ func TestSignVerifyRoundTrip(t *testing.T) {
 
 func TestMatchConfigBytesMatchGDScript(t *testing.T) {
 	// Expected bytes produced by MatchConfig.to_bytes() in Godot for the same values.
-	cfg := matchcfg.Config{SimVersion: 1, Mode: 1, Seed: 0x123456789ABC, PlayerCount: 8, GhostCount: 4}
-	want := []byte{1, 0, 1, 0xBC, 0x9A, 0x78, 0x56, 0x34, 0x12, 0, 0, 8, 4}
+	cfg := matchcfg.Config{SimVersion: matchcfg.CurrentSimVersion, Mode: 1, Seed: 0x123456789ABC, PlayerCount: 8, GhostCount: 4}
+	want := []byte{matchcfg.CurrentSimVersion, 0, 1, 0xBC, 0x9A, 0x78, 0x56, 0x34, 0x12, 0, 0, 8, 4}
 	if string(cfg.Bytes()) != string(want) {
 		t.Fatalf("got % x", cfg.Bytes())
 	}
@@ -60,7 +60,7 @@ func TestInteropFixtures(t *testing.T) {
 	} else {
 		t.Log("no GDScript fixture yet")
 	}
-	cfg := matchcfg.Config{SimVersion: 1, Mode: 1, Seed: 42, PlayerCount: 8, GhostCount: 4}
+	cfg := matchcfg.Config{SimVersion: matchcfg.CurrentSimVersion, Mode: 1, Seed: 42, PlayerCount: 8, GhostCount: 4}
 	tk, _ := Sign(Payload{V: 1, Kid: 1, MatchID: "interop-match", UserID: "user-go", Slot: 6, ServerID: "interop-server",
 		Cfg: base64.StdEncoding.EncodeToString(cfg.Bytes()), Exp: 4102444800, Nonce: 1}, secret)
 	if os.Getenv("WRITE_FIXTURES") == "1" {

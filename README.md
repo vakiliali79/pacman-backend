@@ -5,7 +5,7 @@
 Nakama (Go runtime module `arena`), PostgreSQL migrations (schema `arena`) and Linux VPS deployment.
 Game & Arena Server: [pacman-client](https://github.com/vakiliali79/pacman-client).
 
-**Status: Phase 0 complete — orchestration prototype (fleet registry, signed match tickets, matchmaker hook) and the first migration. Nothing is deployed to any VPS.** Report: [pacman-client/docs/phase0-report.md](https://github.com/vakiliali79/pacman-client/blob/ccr-164bdcad-2r3scs/docs/phase0-report.md).
+**Status: Phase 1 complete on the backend side — tickets and fleet carry simulation version 2 (`matchcfg.CurrentSimVersion`, must equal the client's `SimVersion.SIM_VERSION`); interop fixtures regenerated. Phase 0 delivered the orchestration prototype (fleet registry, signed match tickets, matchmaker hook) and the first migration. Nothing is deployed to any VPS. GitHub Actions is blocked by an account billing lock; tests run locally.** Reports: [Phase 0](https://github.com/vakiliali79/pacman-client/blob/ccr-164bdcad-2r3scs/docs/phase0-report.md), [Phase 1](https://github.com/vakiliali79/pacman-client/blob/ccr-164bdcad-2r3scs/docs/phase1-report.md).
 
 ## Running
 

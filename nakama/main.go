@@ -33,7 +33,7 @@ import (
 const (
 	NotifyMatchReady   = 100
 	NotifyMatchAborted = 101
-	SimVersion         = 1
+	SimVersion         = matchcfg.CurrentSimVersion
 )
 
 type module struct {

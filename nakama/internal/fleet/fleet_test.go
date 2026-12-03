@@ -7,8 +7,8 @@ import (
 
 type clock struct{ t time.Time }
 
-func (c *clock) now() time.Time         { return c.t }
-func (c *clock) add(d time.Duration)    { c.t = c.t.Add(d) }
+func (c *clock) now() time.Time      { return c.t }
+func (c *clock) add(d time.Duration) { c.t = c.t.Add(d) }
 func hb(id string, cap, players int) Heartbeat {
 	return Heartbeat{ServerID: id, Host: "10.0.0.1", Port: 7777, Region: "eu", SimVersion: 1, CapacitySlots: cap, Players: players}
 }
