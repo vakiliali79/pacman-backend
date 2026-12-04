@@ -130,3 +130,25 @@ func TestV2ServerNeverAllocatedForV3(t *testing.T) {
 		t.Fatalf("v2 match still goes to the v2 server: %+v %v", a, err)
 	}
 }
+
+
+// Phase 4.6: a sim v3 Arena Server is never given a v4 match.
+func TestV3ServerNeverAllocatedForV4(t *testing.T) {
+	c := &clock{t: time.Unix(1000, 0)}
+	r := NewRegistry(c.now)
+	v3 := hb("v3", 128, 0)
+	v3.SimVersion = 3
+	_ = r.OnHeartbeat(v3)
+	if _, err := r.Allocate("m1", 8, 4, ""); err != ErrNoCapacity {
+		t.Fatalf("v4 match on a v3 server: %v", err)
+	}
+	v4 := hb("v4", 16, 0)
+	v4.SimVersion = 4
+	_ = r.OnHeartbeat(v4)
+	if a, err := r.Allocate("m2", 8, 4, ""); err != nil || a.ServerID != "v4" {
+		t.Fatalf("v4 match: %+v %v", a, err)
+	}
+	if a, err := r.Allocate("m3", 8, 3, ""); err != nil || a.ServerID != "v3" {
+		t.Fatalf("v3 match still goes to the v3 server: %+v %v", a, err)
+	}
+}

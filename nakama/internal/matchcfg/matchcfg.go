@@ -17,11 +17,13 @@ const (
 // CurrentSimVersion must equal SimVersion.SIM_VERSION in pacman-client
 // (src/core/version.gd). New tickets carry it; the fleet only allocates
 // Arena Servers whose heartbeat reports the same version.
-const CurrentSimVersion = 3
+const CurrentSimVersion = 4
 
 // Version and mode rules, mirroring SimVersion.SUPPORTED / modes_for() /
 // check() in pacman-client (docs/phase3-design.md §4.2): version 2 knows
 // modes 0 and 1; version 3 adds mode 2. (v2, mode 2) never exists.
+// Version 4 (Phase 4: ghost AI tiers in the Arena modes, carried in the
+// ruleset, not in these config bytes) has the same modes as version 3.
 var (
 	ErrVersion          = errors.New("matchcfg: sim_version_mismatch")
 	ErrUnknownMode      = errors.New("matchcfg: unknown_mode")
@@ -38,7 +40,7 @@ func ModesFor(version uint16) []uint8 {
 	switch version {
 	case 2:
 		return []uint8{ModeClassic, ModeArenaFFA}
-	case 3:
+	case 3, 4:
 		return []uint8{ModeClassic, ModeArenaFFA, ModeArenaTimed}
 	}
 	return nil

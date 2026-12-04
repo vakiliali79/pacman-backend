@@ -6,7 +6,7 @@ func TestV3RoundTrip(t *testing.T) {
 	for _, mode := range []uint8{ModeClassic, ModeArenaFFA, ModeArenaTimed} {
 		c := Config{SimVersion: CurrentSimVersion, Mode: mode, Seed: -1234567890123, PlayerCount: 8, GhostCount: 4}
 		b := c.Bytes()
-		if len(b) != 13 || b[0] != 3 || b[1] != 0 || b[2] != mode {
+		if len(b) != 13 || b[0] != CurrentSimVersion || b[1] != 0 || b[2] != mode {
 			t.Fatalf("mode %d: bytes % x", mode, b)
 		}
 		back, err := Parse(b)
@@ -26,7 +26,8 @@ func TestVersionModeTable(t *testing.T) {
 		{2, ModeClassic, nil}, {2, ModeArenaFFA, nil}, {2, ModeArenaTimed, ErrModeNotInVersion},
 		{3, ModeClassic, nil}, {3, ModeArenaFFA, nil}, {3, ModeArenaTimed, nil},
 		{2, 3, ErrUnknownMode}, {3, 3, ErrUnknownMode}, {3, 255, ErrUnknownMode},
-		{1, ModeArenaFFA, ErrVersion}, {4, ModeArenaFFA, ErrVersion}, {0, ModeClassic, ErrVersion}, {4, ModeArenaTimed, ErrVersion},
+		{4, ModeClassic, nil}, {4, ModeArenaFFA, nil}, {4, ModeArenaTimed, nil}, {4, 3, ErrUnknownMode},
+		{1, ModeArenaFFA, ErrVersion}, {5, ModeArenaFFA, ErrVersion}, {0, ModeClassic, ErrVersion}, {5, ModeArenaTimed, ErrVersion},
 	}
 	for _, c := range cases {
 		if got := Check(c.v, c.mode); got != c.want {
