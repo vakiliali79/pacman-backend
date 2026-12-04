@@ -162,7 +162,14 @@ func (m *module) onMatched(ctx context.Context, logger runtime.Logger, _ *sql.DB
 	_, _ = rand.Read(id[:])
 	matchID := hex.EncodeToString(id[:])
 	seed := int64(binary.LittleEndian.Uint64(id[:8]) >> 2)
+	// Online play stays Small Arena (mode 1) until online large_timed is
+	// scheduled (Phase 6); only the version changed (3).
 	cfg := matchcfg.Config{SimVersion: SimVersion, Mode: matchcfg.ModeArenaFFA, Seed: seed, PlayerCount: uint8(len(entries)), GhostCount: 4}
+	if err := cfg.Validate(); err != nil {
+		logger.Error("invalid match config: %v", err)
+		m.notifyAll(ctx, nk, entries, NotifyMatchAborted, map[string]any{"reason": "bad_config"})
+		return "", nil
+	}
 	cfgB64 := base64.StdEncoding.EncodeToString(cfg.Bytes())
 	loc, err := m.reg.Allocate(matchID, len(entries), SimVersion, "")
 	if err != nil {

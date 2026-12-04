@@ -1,6 +1,7 @@
 package fleet
 
 import (
+	"fmt"
 	"testing"
 	"time"
 )
@@ -98,5 +99,34 @@ func TestUnstartedReservationExpires(t *testing.T) {
 	}
 	if _, err := r.Allocate("m2", 8, 1, ""); err != nil {
 		t.Fatal("capacity should be released:", err)
+	}
+}
+
+// Phase 3.6 (docs/phase3-design.md §4.3): a sim v2 Arena Server is never
+// given a v3 match, even when it is the only server with free capacity;
+// a v3 server is chosen as soon as one registers.
+func TestV2ServerNeverAllocatedForV3(t *testing.T) {
+	c := &clock{t: time.Unix(1000, 0)}
+	r := NewRegistry(c.now)
+	v2 := hb("v2", 128, 0)
+	v2.SimVersion = 2
+	_ = r.OnHeartbeat(v2)
+	if _, err := r.Allocate("m1", 8, 3, ""); err != ErrNoCapacity {
+		t.Fatalf("v3 match on a v2 server: %v", err)
+	}
+	v3 := hb("v3", 16, 8)
+	v3.SimVersion = 3
+	_ = r.OnHeartbeat(v3)
+	for i := 0; i < 5; i++ {
+		a, err := r.Allocate(fmt.Sprintf("m%d", i+2), 8, 3, "")
+		if i == 0 && (err != nil || a.ServerID != "v3") {
+			t.Fatalf("got %+v %v", a, err)
+		}
+		if i > 0 && err != ErrNoCapacity {
+			t.Fatalf("v3 server full: expected no capacity, got %+v %v", a, err)
+		}
+	}
+	if a, err := r.Allocate("old", 8, 2, ""); err != nil || a.ServerID != "v2" {
+		t.Fatalf("v2 match still goes to the v2 server: %+v %v", a, err)
 	}
 }
