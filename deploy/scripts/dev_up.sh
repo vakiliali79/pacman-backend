@@ -7,6 +7,11 @@
 #                                       the same on a separate development VPS:
 #                                       HTTPS via Caddy, Nakama API not published
 #                                       (docker-compose.devvps.yml, deploy/devvps.md)
+#   deploy/scripts/dev_up.sh devip [down|reset]
+#                                       development server by IP over plain HTTP:
+#                                       API on ARENA_HTTP_PORT (default 80), console
+#                                       on 127.0.0.1, PostgreSQL internal
+#                                       (docker-compose.devip.yml, deploy/devip.md)
 # On the first run deploy/dev.env is created from dev.env.example, with each
 # empty *_KEY, *_PASSWORD and *_SECRET value replaced by a random one.
 # Development only, never production.
@@ -20,13 +25,16 @@ if [ "${1:-}" = "devvps" ]; then
 	shift
 	: "${ARENA_DOMAIN:?set ARENA_DOMAIN to the dev VPS host name}"
 	COMPOSE+=(-f "$DEPLOY/docker-compose.devvps.yml")
+elif [ "${1:-}" = "devip" ]; then
+	shift
+	COMPOSE+=(-f "$DEPLOY/docker-compose.devip.yml")
 fi
 
 case "${1:-up}" in
 down) exec "${COMPOSE[@]}" down ;;
 reset) exec "${COMPOSE[@]}" down --volumes ;;
 up) ;;
-*) echo "usage: dev_up.sh [devvps] [up|down|reset]" >&2; exit 2 ;;
+*) echo "usage: dev_up.sh [devvps|devip] [up|down|reset]" >&2; exit 2 ;;
 esac
 
 if [ ! -f "$ENV_FILE" ]; then

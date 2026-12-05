@@ -29,7 +29,7 @@ deploy/scripts/dev_up.sh reset    # stop and delete the dev database
 * Integration tests against the running stack (also a CI job): `deploy/scripts/integration_test.sh` (Go tests tagged `integration` in `nakama/integration/`, plus database checks).
 * Migrations by hand: `docker compose -f deploy/docker-compose.yml run --rm migrate` (up), or run `deploy/scripts/migrate.sh /migrations down|status` in that container.
 
-Development VPS for real-phone tests (HTTPS via Caddy, only 80/443 public): `ARENA_DOMAIN=dev-api.example.org deploy/scripts/dev_up.sh devvps`, see [`deploy/devvps.md`](deploy/devvps.md).
+Development VPS for real-phone tests (HTTPS via Caddy, only 80/443 public): `ARENA_DOMAIN=dev-api.example.org deploy/scripts/dev_up.sh devvps`, see [`deploy/devvps.md`](deploy/devvps.md). Without a domain, by IP over plain HTTP for the development Android build only (API on port 80, console on 127.0.0.1, PostgreSQL internal): `deploy/scripts/dev_up.sh devip`, after the read-only `deploy/scripts/vps_inspect.sh`, see [`deploy/devip.md`](deploy/devip.md).
 
 Fallback without Docker: `NAKAMA_BIN=/path/to/nakama deploy/scripts/local_stack.sh` (local PostgreSQL + Nakama 3.42.0 built with Go 1.27.3). Secrets for a server: copy `config/nakama.secrets.env.example`; `ARENA_TICKET_SECRET` is required.
 

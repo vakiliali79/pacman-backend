@@ -1,0 +1,28 @@
+# Development server reached by IP over plain HTTP (Phase 5, D5 as revised
+# 2026-12-05): http://193.5.44.49 for the development Android build.
+# Never production: tokens travel unencrypted; production stays HTTPS-only.
+#
+#   deploy/scripts/dev_up.sh devip [down|reset]
+#
+# Exposure:
+#   * Nakama API (HTTP + WebSocket) on ${ARENA_HTTP_PORT:-80}, all interfaces;
+#   * Nakama console on 127.0.0.1:7351 only (SSH tunnel);
+#   * gRPC 7349 and PostgreSQL 5432 not published.
+# Memory and CPU limits keep the stack from starving other applications on
+# the same VPS. Project, network and volume names carry the
+# "pacman-arena-dev" prefix, so nothing of an existing application is reused.
+
+services:
+  nakama:
+    ports: !override
+      - "${ARENA_HTTP_PORT:-80}:7350"   # API, public (development only)
+      - "127.0.0.1:7351:7351"          # console: localhost only (SSH tunnel)
+    restart: unless-stopped
+    mem_limit: 768m
+    cpus: 1.0
+
+  postgres:
+    restart: unless-stopped
+    mem_limit: 512m
+    cpus: 1.0
+    command: ["postgres", "-c", "shared_buffers=128MB", "-c", "max_connections=50"]

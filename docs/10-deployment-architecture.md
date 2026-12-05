@@ -112,5 +112,6 @@ Measured on a 4-vCPU Xeon @ 2.1 GHz build host (pacman-client `docs/phase0-repor
 |-----|-------|---------|
 | `local` | developer machine, `deploy/scripts/dev_up.sh` (compose) | development; Arena Server can run from the Godot editor |
 | `devvps` | separate small VPS, `dev_up.sh devvps` (`deploy/devvps.md`, Phase 5.8) | real-phone testing against the backend: only Caddy (80/443, Let's Encrypt) public; Nakama API unpublished, console on 127.0.0.1, PostgreSQL internal; never production |
+| `devip` | existing VPS 193.5.44.49 by IP, `dev_up.sh devip` (`deploy/devip.md`) | real-phone testing without a domain: Nakama API on plain HTTP port 80 (or `ARENA_HTTP_PORT`) for the "Android Dev HTTP" build only, console on 127.0.0.1, PostgreSQL internal, memory/CPU limits; `vps_inspect.sh` (read-only) runs first; never production |
 | `staging` | small VPS (or same VPS, separate compose project + ports) | release candidates, load tests, beta |
 | `production` | VPS | players |
