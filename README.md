@@ -12,10 +12,22 @@ Game & Arena Server: [pacman-client](https://github.com/vakiliali79/pacman-clien
 ```sh
 cd nakama && go vet ./... && go test ./...                     # unit tests (fleet, tickets, match config)
 go build -buildmode=plugin -trimpath -o ../build/arena.so .     # must match the Nakama server's Go toolchain
-deploy/scripts/local_stack.sh                                   # local Postgres + Nakama for development only
 ```
 
-Secrets: copy `config/nakama.secrets.env.example`; `ARENA_TICKET_SECRET` is required.
+### Local development stack (Docker Compose, Phase 5.1)
+
+```sh
+deploy/scripts/dev_up.sh          # build Nakama + arena plugin, start postgres -> migrations -> nakama, wait until healthy
+deploy/scripts/dev_up.sh down     # stop (the database volume is kept)
+deploy/scripts/dev_up.sh reset    # stop and delete the dev database
+```
+
+* The first run creates `deploy/dev.env` (git-ignored) from `deploy/dev.env.example` with random secrets.
+* Nakama API on `127.0.0.1:7350`, console on `127.0.0.1:7351`. PostgreSQL has no host port. To reach the API from a phone on the same LAN: `ARENA_BIND=0.0.0.0 deploy/scripts/dev_up.sh` (development only).
+* Behind a TLS-intercepting proxy, pass the CA for the plugin build: `ARENA_BUILD_CA=/path/to/ca.pem deploy/scripts/dev_up.sh`.
+* Migrations by hand: `docker compose -f deploy/docker-compose.yml run --rm migrate` (up), or run `deploy/scripts/migrate.sh /migrations down|status` in that container.
+
+Fallback without Docker: `NAKAMA_BIN=/path/to/nakama deploy/scripts/local_stack.sh` (local PostgreSQL + Nakama 3.42.0 built with Go 1.27.3). Secrets for a server: copy `config/nakama.secrets.env.example`; `ARENA_TICKET_SECRET` is required.
 
 
 ## Design documents

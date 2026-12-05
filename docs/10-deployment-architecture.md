@@ -34,8 +34,9 @@ Internet
 | Service | Image | Notes |
 |---------|-------|-------|
 | `postgres` | `postgres:<pinned major>` | Volume `pgdata`; tuned `shared_buffers`≈1 GB, `max_connections` small; healthcheck `pg_isready`. |
-| `migrate` | `postgres` (psql one-shot) | Runs `migrations/*.up.sql` for schema `arena`; `nakama` depends on it completing. |
-| `nakama` | built from `deploy/nakama.Dockerfile`: stage 1 `heroiclabs/nakama-pluginbuilder:3.42.0` builds `arena.so`; stage 2 `heroiclabs/nakama:3.42.0` (plugin and server must share the exact Go toolchain — Phase 0 verified 3.42.0 + Go 1.27.3) | Runs `nakama migrate up` then starts with `config/nakama.yml`; secrets via env file. |
+| `nakama-migrate` | the `nakama` image, one-shot | `nakama migrate up` (Nakama's own tables). Runs first because `arena` tables reference `public.users`. |
+| `migrate` | `postgres` (psql one-shot) | `deploy/scripts/migrate.sh`: applies `migrations/*.up.sql` for schema `arena`, one transaction per file, version in `arena.schema_migration`; `nakama` depends on it completing. |
+| `nakama` | built from `deploy/nakama.Dockerfile`: stage 1 `heroiclabs/nakama-pluginbuilder:3.42.0` builds `arena.so`; stage 2 `heroiclabs/nakama:3.42.0` (plugin and server must share the exact Go toolchain — Phase 0 verified 3.42.0 + Go 1.27.3) | Starts with `config/nakama.yml`; secrets via env file. |
 | `arena-server` | built in `pacman-client` CI: `debian-slim` + exported headless Godot binary + `.pck` | Started and restarted by Compose/systemd (Nakama never starts processes; they self-register by heartbeat); explicit UDP port per replica; env: `ARENA_PORT`, `ARENA_REGION`, `NAKAMA_URL=http://nakama:7350`, `NAKAMA_HTTP_KEY`, `TICKET_SECRET`, `MAX_MATCHES`; `restart: unless-stopped`; memory limit per replica. |
 | `caddy` | `caddy:<pinned>` | Automatic Let's Encrypt; reverse-proxies `api.<domain>` → `nakama:7350` (gRPC-gateway HTTP + WebSocket). |
 | `prometheus`, `grafana` | optional profile | Scrape Nakama metrics, node exporter, Arena Server metrics (exposed via Nakama heartbeat or a tiny text endpoint later). |

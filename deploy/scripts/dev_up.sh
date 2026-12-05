@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# Starts the local development stack with Docker Compose (Phase 5.1).
+#   deploy/scripts/dev_up.sh            build and start, wait until healthy
+#   deploy/scripts/dev_up.sh down       stop (keeps the database volume)
+#   deploy/scripts/dev_up.sh reset      stop and delete the dev database volume
+# On the first run deploy/dev.env is created from dev.env.example, with each
+# empty value replaced by a random one. Development only.
+# Extra build CA (TLS-intercepting proxy): ARENA_BUILD_CA=/path/to/ca.pem
+set -euo pipefail
+DEPLOY="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$DEPLOY"
+ENV_FILE="$DEPLOY/dev.env"
+COMPOSE=(docker compose -f "$DEPLOY/docker-compose.yml")
+
+case "${1:-up}" in
+down) exec "${COMPOSE[@]}" down ;;
+reset) exec "${COMPOSE[@]}" down --volumes ;;
+up) ;;
+*) echo "usage: dev_up.sh [up|down|reset]" >&2; exit 2 ;;
+esac
+
+if [ ! -f "$ENV_FILE" ]; then
+	umask 077
+	while IFS= read -r line; do
+		if [[ "$line" =~ ^[A-Z_]+=$ ]]; then
+			line="${line}$(openssl rand -hex 24)"
+		fi
+		printf '%s\n' "$line"
+	done < "$DEPLOY/dev.env.example" > "$ENV_FILE"
+	echo "dev_up: created $ENV_FILE with random development secrets"
+fi
+
+if [ -n "${ARENA_BUILD_CA:-}" ]; then
+	# Build outside compose so the CA can be passed as a build secret.
+	docker build --network host ${HTTPS_PROXY:+--build-arg HTTPS_PROXY="$HTTPS_PROXY"} \
+		--secret id=ca,src="$ARENA_BUILD_CA" -f "$DEPLOY/nakama.Dockerfile" -t pacman-arena/nakama:dev "$DEPLOY/.."
+	"${COMPOSE[@]}" up -d --wait --no-build
+else
+	"${COMPOSE[@]}" up -d --wait --build
+fi
+"${COMPOSE[@]}" ps
