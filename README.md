@@ -39,6 +39,9 @@ Fallback without Docker: `NAKAMA_BIN=/path/to/nakama deploy/scripts/local_stack.
 | `profile_get` | `{}` | profile: `user_id, username, display_name, account_level, xp, equipped_skin, equipped_trail, unlocked_cosmetics, country, settings, created_at, updated_at` |
 | `profile_update` | any of `display_name, equipped_skin, equipped_trail, country` (ISO alpha-2, `""` clears), `settings` (object ≤ 2 KB, ≤ 32 keys, replaces) | the updated profile; unknown or server-owned fields are refused (code 3) |
 | `arena_get_active_match` | `{}` | `{"active": false}` or the match and a fresh ticket |
+| `config_get` | `{}` | `config/remote_config.json` (min/latest client version, update URL, feature switches, message) + `sim_version` + `server_time` |
+
+Sign-in (device, Google) and session refresh need session var `client_version` ≥ `min_client_version` (else code 9 `client_update_required`). The remote config is a static file read at start (a change needs a restart); an invalid or missing file stops Nakama from starting.
 
 Account rules (display names, fixed usernames, Google audience): `nakama/internal/auth`. Server-only RPCs (http_key): `arena_server_heartbeat`, `arena_match_ended`, `arena_fleet_status`.
 

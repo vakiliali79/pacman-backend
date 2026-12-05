@@ -70,6 +70,7 @@ services:
         --console.signing_key "$${NAKAMA_CONSOLE_SIGNING_KEY}"
         --runtime.env "ARENA_TICKET_SECRET=$${ARENA_TICKET_SECRET}"
         --runtime.env "ARENA_GOOGLE_CLIENT_IDS=$${ARENA_GOOGLE_CLIENT_IDS:-}"
+        --runtime.env "ARENA_REMOTE_CONFIG=$${ARENA_REMOTE_CONFIG:-/nakama/data/remote_config.json}"
     ports:
       - "${ARENA_BIND:-127.0.0.1}:7350:7350"   # API: HTTP + WebSocket
       - "127.0.0.1:7351:7351"                  # console: localhost only

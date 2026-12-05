@@ -4,6 +4,8 @@ package main
 //   - after device / Google authentication: make sure the arena profile row
 //     exists (idempotent; profile_get also creates it for older accounts);
 //   - before account update: display-name rules, username is not changeable;
+//   - before device / Google authentication and session refresh: minimum
+//     client version (rpc_config.go);
 //   - before Google link / Google authentication: the ID token must be for
 //     one of ARENA_GOOGLE_CLIENT_IDS (empty: Google is switched off).
 // Unlinking the last login method is refused by Nakama itself (checked in
@@ -27,10 +29,17 @@ const (
 
 type accountHooks struct {
 	googleClientIDs []string
+	cfg             *configRPC
 }
 
-func registerAccountHooks(initializer runtime.Initializer, env map[string]string) error {
-	h := &accountHooks{googleClientIDs: auth.ParseClientIDs(env["ARENA_GOOGLE_CLIENT_IDS"])}
+func registerAccountHooks(initializer runtime.Initializer, env map[string]string, cfg *configRPC) error {
+	h := &accountHooks{googleClientIDs: auth.ParseClientIDs(env["ARENA_GOOGLE_CLIENT_IDS"]), cfg: cfg}
+	if err := initializer.RegisterBeforeAuthenticateDevice(cfg.beforeAuthDevice); err != nil {
+		return err
+	}
+	if err := initializer.RegisterBeforeSessionRefresh(cfg.beforeSessionRefresh); err != nil {
+		return err
+	}
 	if err := initializer.RegisterAfterAuthenticateDevice(h.afterAuthDevice); err != nil {
 		return err
 	}
@@ -86,6 +95,9 @@ func (h *accountHooks) googleError(err error) error {
 func (h *accountHooks) beforeAuthGoogle(_ context.Context, _ runtime.Logger, _ *sql.DB, _ runtime.NakamaModule, in *api.AuthenticateGoogleRequest) (*api.AuthenticateGoogleRequest, error) {
 	if in.GetAccount() == nil {
 		return nil, runtime.NewError("missing account", codeInvalidArgument)
+	}
+	if err := h.cfg.checkVersion(in.GetAccount().GetVars()); err != nil {
+		return nil, err
 	}
 	if err := h.googleError(auth.CheckGoogleAudience(in.GetAccount().GetToken(), h.googleClientIDs)); err != nil {
 		return nil, err

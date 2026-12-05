@@ -108,9 +108,16 @@ func randomDevice() string {
 func deviceAuth(t *testing.T, id string) session {
 	t.Helper()
 	var s session
-	st, b := call(t, "POST", "/v2/account/authenticate/device?create=true", "basic", map[string]string{"id": id})
+	st, b := call(t, "POST", "/v2/account/authenticate/device?create=true", "basic", deviceBody(id, clientVersion))
 	mustOK(t, st, b, &s)
 	return s
+}
+
+// clientVersion is sent as session var "client_version" (min version check).
+const clientVersion = "0.5.0"
+
+func deviceBody(id, version string) map[string]any {
+	return map[string]any{"id": id, "vars": map[string]string{"client_version": version}}
 }
 
 func fakeGoogleToken(aud string) string {
@@ -170,7 +177,7 @@ func TestGoogleLinkPolicy(t *testing.T) {
 	if googleIDs == "" {
 		st, b := call(t, "POST", "/v2/account/link/google", s.Token, map[string]string{"token": fakeGoogleToken("any.apps.googleusercontent.com")})
 		mustErr(t, st, b, 9, "not enabled")
-		st, b = call(t, "POST", "/v2/account/authenticate/google?create=true", "basic", map[string]string{"token": fakeGoogleToken("any")})
+		st, b = call(t, "POST", "/v2/account/authenticate/google?create=true", "basic", map[string]any{"token": fakeGoogleToken("any"), "vars": map[string]string{"client_version": clientVersion}})
 		mustErr(t, st, b, 9, "not enabled")
 		return
 	}
@@ -316,7 +323,7 @@ func TestProfileRPCsNeedUser(t *testing.T) {
 func TestSessionRefresh(t *testing.T) {
 	s := deviceAuth(t, randomDevice())
 	var r session
-	st, b := call(t, "POST", "/v2/account/session/refresh", "basic", map[string]string{"token": s.RefreshToken})
+	st, b := call(t, "POST", "/v2/account/session/refresh", "basic", map[string]any{"token": s.RefreshToken, "vars": map[string]string{"client_version": clientVersion}})
 	mustOK(t, st, b, &r)
 	// Tokens issued in the same second are identical (same claims), so the
 	// check is that the refreshed token is valid, not that it differs.
@@ -326,8 +333,54 @@ func TestSessionRefresh(t *testing.T) {
 	if _, body, p := rpc(t, r.Token, "profile_get", map[string]any{}); p == nil {
 		t.Fatalf("refreshed token rejected: %s", body)
 	}
-	st, b = call(t, "POST", "/v2/account/session/refresh", "basic", map[string]string{"token": "garbage"})
+	st, b = call(t, "POST", "/v2/account/session/refresh", "basic", map[string]any{"token": "garbage", "vars": map[string]string{"client_version": clientVersion}})
 	if st == 200 {
 		t.Fatalf("garbage refresh token accepted: %s", b)
 	}
+}
+
+// --- 5.5: remote config and minimum client version ---
+
+func TestConfigGet(t *testing.T) {
+	s := deviceAuth(t, randomDevice())
+	st, b := call(t, "POST", "/v2/rpc/config_get", s.Token, "{}")
+	mustOK(t, st, b, nil)
+	var wrap struct{ Payload string }
+	var c struct {
+		MinClientVersion string          `json:"min_client_version"`
+		Features         map[string]bool `json:"features"`
+		SimVersion       int             `json:"sim_version"`
+		ServerTime       int64           `json:"server_time"`
+	}
+	if json.Unmarshal(b, &wrap) != nil || json.Unmarshal([]byte(wrap.Payload), &c) != nil {
+		t.Fatalf("decode %s", b)
+	}
+	if c.MinClientVersion == "" || c.SimVersion != 4 || c.ServerTime == 0 || c.Features == nil {
+		t.Fatalf("config: %s", wrap.Payload)
+	}
+	if c.Features["google_link"] {
+		t.Fatal("google_link must be off (D4)")
+	}
+}
+
+func TestMinClientVersion(t *testing.T) {
+	id := randomDevice()
+	for _, c := range []struct {
+		body any
+		msg  string
+	}{
+		{deviceBody(id, "0.4.1"), "client_update_required"},
+		{deviceBody(id, "garbage"), "client_version is required"},
+		{map[string]any{"id": id}, "client_version is required"},
+	} {
+		st, b := call(t, "POST", "/v2/account/authenticate/device?create=true", "basic", c.body)
+		mustErr(t, st, b, 9, c.msg)
+	}
+	s := deviceAuth(t, id) // 0.5.0 is allowed
+	st, b := call(t, "POST", "/v2/account/session/refresh", "basic", map[string]any{"token": s.RefreshToken, "vars": map[string]string{"client_version": "0.4.1"}})
+	mustErr(t, st, b, 9, "client_update_required")
+	st, b = call(t, "POST", "/v2/account/session/refresh", "basic", map[string]any{"token": s.RefreshToken})
+	mustErr(t, st, b, 9, "client_version is required")
+	st, b = call(t, "POST", "/v2/account/authenticate/device?create=true", "basic", deviceBody(id, "0.5.0-phase5"))
+	mustOK(t, st, b, nil)
 }

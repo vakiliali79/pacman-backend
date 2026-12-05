@@ -16,4 +16,5 @@ PGUSER="${BASH_REMATCH[1]}" PGPASSWORD="${BASH_REMATCH[2]}" PGHOST="${BASH_REMAT
   PGPORT="${BASH_REMATCH[4]}" PGDATABASE="${BASH_REMATCH[5]}" sh "$ROOT/deploy/scripts/migrate.sh" "$ROOT/migrations" up
 exec "$NAKAMA_BIN" --name nakama1 --database.address "$DB" --data_dir "$DATA" \
   --runtime.path "$DATA/modules" --runtime.env "ARENA_TICKET_SECRET=${ARENA_TICKET_SECRET:-dev-secret}" \
+  --runtime.env "ARENA_REMOTE_CONFIG=${ARENA_REMOTE_CONFIG:-$ROOT/config/remote_config.json}" \
   --matchmaker.interval_sec 1 --logger.level INFO

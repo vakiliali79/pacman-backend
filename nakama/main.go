@@ -27,6 +27,7 @@ import (
 	"github.com/heroiclabs/nakama-common/runtime"
 	"github.com/vakiliali79/pacman-backend/nakama/internal/fleet"
 	"github.com/vakiliali79/pacman-backend/nakama/internal/matchcfg"
+	"github.com/vakiliali79/pacman-backend/nakama/internal/remoteconfig"
 	"github.com/vakiliali79/pacman-backend/nakama/internal/tickets"
 )
 
@@ -73,11 +74,19 @@ func InitModule(ctx context.Context, logger runtime.Logger, db *sql.DB, nk runti
 	if err := initializer.RegisterMatchmakerMatched(m.onMatched); err != nil {
 		return err
 	}
-	if err := registerAccountHooks(initializer, env); err != nil {
+	rc, err := remoteconfig.Load(env["ARENA_REMOTE_CONFIG"])
+	if err != nil {
+		return err // refuse to start with a missing or invalid config
+	}
+	cfg := &configRPC{cfg: rc}
+	if err := initializer.RegisterRpc("config_get", cfg.get); err != nil {
+		return err
+	}
+	if err := registerAccountHooks(initializer, env, cfg); err != nil {
 		return err
 	}
 	go m.sweeper(logger, nk)
-	logger.Info("arena module loaded")
+	logger.Info("arena module loaded (min client %s)", rc.MinClientVersion)
 	return nil
 }
 

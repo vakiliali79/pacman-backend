@@ -17,3 +17,4 @@ RUN go vet ./... && go build -trimpath -buildmode=plugin -o /arena.so .
 FROM heroiclabs/nakama:3.42.0
 COPY --from=builder /arena.so /nakama/data/modules/arena.so
 COPY config/nakama.yml /nakama/data/nakama.yml
+COPY config/remote_config.json /nakama/data/remote_config.json
