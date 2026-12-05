@@ -59,4 +59,23 @@ if sql -c "UPDATE arena.player_profile SET xp = -1 WHERE user_id = '$U'" 2>/dev/
 sql -c "DELETE FROM public.users WHERE id = '$U'"
 [ "$(sql -c "SELECT count(*) FROM arena.player_profile")" = "0" ] || fail "ON DELETE CASCADE"
 
-echo "migration test passed: versions 0..$LATEST, up -> down -> up identical, Nakama tables untouched ($NK), profile constraints hold"
+# Phase 7 tables: cascade on account deletion, one submission per replay,
+# reject reason exactly when rejected, the achievement catalogue is seeded.
+U=$(sql -c "INSERT INTO public.users (id, username) VALUES (gen_random_uuid(), 'migtest7') RETURNING id" | head -1)
+R=$(sql -c "INSERT INTO arena.replay (id, kind, sim_version, gen_version, size_bytes, sha256, data)
+	VALUES (gen_random_uuid(), 'single_player', 4, 1, 4, sha256('x'::bytea), 'x'::bytea) RETURNING id" | head -1)
+sql -c "INSERT INTO arena.single_player_run (id, user_id, mode, claimed_score, replay_id, status) VALUES (gen_random_uuid(), '$U', 'classic', 10, '$R', 'pending')"
+sql -c "INSERT INTO arena.player_stats (user_id, mode) VALUES ('$U', 'arena')"
+sql -c "INSERT INTO arena.player_achievement (user_id, achievement_id, progress) VALUES ('$U', 'first_run', 1)"
+sql -c "INSERT INTO arena.account_transfer (code_hash, user_id, expires_at) VALUES (sha256('c'::bytea), '$U', now() + interval '10 minutes')"
+if sql -c "INSERT INTO arena.replay (id, kind, sim_version, gen_version, size_bytes, sha256, data)
+	VALUES (gen_random_uuid(), 'single_player', 4, 1, 4, sha256('x'::bytea), 'x'::bytea)" 2>/dev/null; then fail "replay sha256 not unique"; fi
+if sql -c "UPDATE arena.single_player_run SET status = 'rejected' WHERE user_id = '$U'" 2>/dev/null; then fail "rejected without a reason"; fi
+if sql -c "INSERT INTO arena.player_stats (user_id, mode) VALUES ('$U', 'daily')" 2>/dev/null; then fail "unknown stats mode accepted"; fi
+[ "$(sql -c "SELECT count(*) FROM arena.achievement")" = "8" ] || fail "achievement catalogue"
+sql -c "DELETE FROM public.users WHERE id = '$U'"
+for t in single_player_run player_stats player_achievement account_transfer; do
+	[ "$(sql -c "SELECT count(*) FROM arena.$t")" = "0" ] || fail "ON DELETE CASCADE ($t)"
+done
+
+echo "migration test passed: versions 0..$LATEST, up -> down -> up identical, Nakama tables untouched ($NK), profile and Phase 7 constraints hold"
