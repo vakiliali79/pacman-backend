@@ -320,8 +320,28 @@ func TestProfileRPCsNeedUser(t *testing.T) {
 	}
 }
 
+// exp reads a token's "exp" claim (no verification).
+func exp(t *testing.T, token string) int64 {
+	t.Helper()
+	parts := strings.Split(token, ".")
+	if len(parts) != 3 {
+		t.Fatalf("bad token")
+	}
+	raw, err := base64.RawURLEncoding.DecodeString(parts[1])
+	var c struct {
+		Exp int64 `json:"exp"`
+	}
+	if err != nil || json.Unmarshal(raw, &c) != nil || c.Exp == 0 {
+		t.Fatalf("bad token claims")
+	}
+	return c.Exp
+}
+
 func TestSessionRefresh(t *testing.T) {
 	s := deviceAuth(t, randomDevice())
+	if exp(t, s.RefreshToken) <= exp(t, s.Token) {
+		t.Fatalf("refresh token expires (%d) before the session token (%d)", exp(t, s.RefreshToken), exp(t, s.Token))
+	}
 	var r session
 	st, b := call(t, "POST", "/v2/account/session/refresh", "basic", map[string]any{"token": s.RefreshToken, "vars": map[string]string{"client_version": clientVersion}})
 	mustOK(t, st, b, &r)
