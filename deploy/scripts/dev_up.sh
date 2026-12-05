@@ -1,22 +1,32 @@
 #!/usr/bin/env bash
-# Starts the local development stack with Docker Compose (Phase 5.1).
+# Starts the development stack with Docker Compose (Phase 5.1, 5.8).
 #   deploy/scripts/dev_up.sh            build and start, wait until healthy
 #   deploy/scripts/dev_up.sh down       stop (keeps the database volume)
 #   deploy/scripts/dev_up.sh reset      stop and delete the dev database volume
+#   ARENA_DOMAIN=dev-api.example.org deploy/scripts/dev_up.sh devvps [down|reset]
+#                                       the same on a separate development VPS:
+#                                       HTTPS via Caddy, Nakama API not published
+#                                       (docker-compose.devvps.yml, deploy/devvps.md)
 # On the first run deploy/dev.env is created from dev.env.example, with each
-# empty *_KEY, *_PASSWORD and *_SECRET value replaced by a random one. Development only.
+# empty *_KEY, *_PASSWORD and *_SECRET value replaced by a random one.
+# Development only, never production.
 # Extra build CA (TLS-intercepting proxy): ARENA_BUILD_CA=/path/to/ca.pem
 set -euo pipefail
 DEPLOY="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$DEPLOY"
 ENV_FILE="$DEPLOY/dev.env"
 COMPOSE=(docker compose -f "$DEPLOY/docker-compose.yml")
+if [ "${1:-}" = "devvps" ]; then
+	shift
+	: "${ARENA_DOMAIN:?set ARENA_DOMAIN to the dev VPS host name}"
+	COMPOSE+=(-f "$DEPLOY/docker-compose.devvps.yml")
+fi
 
 case "${1:-up}" in
 down) exec "${COMPOSE[@]}" down ;;
 reset) exec "${COMPOSE[@]}" down --volumes ;;
 up) ;;
-*) echo "usage: dev_up.sh [up|down|reset]" >&2; exit 2 ;;
+*) echo "usage: dev_up.sh [devvps] [up|down|reset]" >&2; exit 2 ;;
 esac
 
 if [ ! -f "$ENV_FILE" ]; then

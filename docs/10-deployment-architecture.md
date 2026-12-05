@@ -110,6 +110,7 @@ Measured on a 4-vCPU Xeon @ 2.1 GHz build host (pacman-client `docs/phase0-repor
 
 | Env | Where | Purpose |
 |-----|-------|---------|
-| `local` | developer machine, `docker compose up` | development; Arena Server can run from the Godot editor |
+| `local` | developer machine, `deploy/scripts/dev_up.sh` (compose) | development; Arena Server can run from the Godot editor |
+| `devvps` | separate small VPS, `dev_up.sh devvps` (`deploy/devvps.md`, Phase 5.8) | real-phone testing against the backend: only Caddy (80/443, Let's Encrypt) public; Nakama API unpublished, console on 127.0.0.1, PostgreSQL internal; never production |
 | `staging` | small VPS (or same VPS, separate compose project + ports) | release candidates, load tests, beta |
 | `production` | VPS | players |

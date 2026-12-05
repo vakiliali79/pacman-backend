@@ -1,0 +1,35 @@
+# Development VPS overlay (Phase 5.8, decision D5): the dev stack on a
+# separate VPS so real phones can reach it. Never production.
+#   ARENA_DOMAIN=dev-api.example.org deploy/scripts/dev_up.sh devvps
+#
+# Exposure on the VPS:
+#   * only Caddy is public: 80 (ACME challenge + redirect) and 443 (HTTPS +
+#     WSS, certificate from Let's Encrypt), reverse-proxying to nakama:7350;
+#   * the Nakama API port is NOT published (the base file's 7350 is reset);
+#   * the Nakama console stays on 127.0.0.1:7351 (reach it by SSH tunnel);
+#   * PostgreSQL has no host port (base file).
+# Also firewall the VPS (deploy/devvps.md): allow 22, 80, 443 only.
+
+services:
+  nakama:
+    ports: !override
+      - "127.0.0.1:7351:7351"   # console: localhost only (SSH tunnel)
+
+  caddy:
+    image: caddy:2.10-alpine
+    restart: unless-stopped
+    environment:
+      ARENA_DOMAIN: ${ARENA_DOMAIN:?set ARENA_DOMAIN to the dev VPS host name}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile.devvps:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      nakama: { condition: service_healthy }
+
+volumes:
+  caddy_data:
+  caddy_config:

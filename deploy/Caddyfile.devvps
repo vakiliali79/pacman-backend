@@ -1,0 +1,12 @@
+# Development VPS (docker-compose.devvps.yml). Caddy gets a Let's Encrypt
+# certificate for ARENA_DOMAIN and forwards the Nakama API (HTTP and
+# WebSocket) to the nakama container. Nothing else is proxied: the console
+# (7351) and the database are not reachable through Caddy.
+{$ARENA_DOMAIN} {
+	encode gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+	reverse_proxy nakama:7350
+}
