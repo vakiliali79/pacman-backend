@@ -16,6 +16,7 @@ import (
 	"github.com/heroiclabs/nakama-common/api"
 	"github.com/heroiclabs/nakama-common/runtime"
 	"github.com/vakiliali79/pacman-backend/nakama/internal/auth"
+	"github.com/vakiliali79/pacman-backend/nakama/internal/profile"
 )
 
 const (
@@ -54,7 +55,7 @@ func ensureProfile(ctx context.Context, logger runtime.Logger, db *sql.DB, s *ap
 		logger.Error("arena: after-auth hook without a user id")
 		return nil
 	}
-	if _, err := db.ExecContext(ctx, `INSERT INTO arena.player_profile (user_id) VALUES ($1) ON CONFLICT DO NOTHING`, uid); err != nil {
+	if err := profile.Ensure(ctx, db, uid); err != nil {
 		logger.Error("arena: create profile for %s: %v", uid, err)
 		return err
 	}

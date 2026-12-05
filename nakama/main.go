@@ -63,6 +63,8 @@ func InitModule(ctx context.Context, logger runtime.Logger, db *sql.DB, nk runti
 		"arena_match_ended":      m.rpcMatchEnded,
 		"arena_fleet_status":     m.rpcFleetStatus,
 		"arena_get_active_match": m.rpcGetActiveMatch,
+		"profile_get":            rpcProfileGet,
+		"profile_update":         rpcProfileUpdate,
 	} {
 		if err := initializer.RegisterRpc(name, fn); err != nil {
 			return err

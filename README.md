@@ -32,6 +32,16 @@ deploy/scripts/dev_up.sh reset    # stop and delete the dev database
 Fallback without Docker: `NAKAMA_BIN=/path/to/nakama deploy/scripts/local_stack.sh` (local PostgreSQL + Nakama 3.42.0 built with Go 1.27.3). Secrets for a server: copy `config/nakama.secrets.env.example`; `ARENA_TICKET_SECRET` is required.
 
 
+## Client RPCs (user session)
+
+| RPC | Payload | Returns |
+|-----|---------|---------|
+| `profile_get` | `{}` | profile: `user_id, username, display_name, account_level, xp, equipped_skin, equipped_trail, unlocked_cosmetics, country, settings, created_at, updated_at` |
+| `profile_update` | any of `display_name, equipped_skin, equipped_trail, country` (ISO alpha-2, `""` clears), `settings` (object ≤ 2 KB, ≤ 32 keys, replaces) | the updated profile; unknown or server-owned fields are refused (code 3) |
+| `arena_get_active_match` | `{}` | `{"active": false}` or the match and a fresh ticket |
+
+Account rules (display names, fixed usernames, Google audience): `nakama/internal/auth`. Server-only RPCs (http_key): `arena_server_heartbeat`, `arena_match_ended`, `arena_fleet_status`.
+
 ## Design documents
 
 * [04 — Database schema](docs/04-database-schema.md)

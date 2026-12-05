@@ -141,18 +141,22 @@ func TestDisplayNameRules(t *testing.T) {
 	s := deviceAuth(t, randomDevice())
 	st, b := call(t, "PUT", "/v2/account", s.Token, map[string]any{"display_name": "Pac Runner"})
 	mustOK(t, st, b, nil)
-	var acc struct{ User struct{ DisplayName string `json:"display_name"` } }
+	var acc struct {
+		User struct {
+			DisplayName string `json:"display_name"`
+		}
+	}
 	st, b = call(t, "GET", "/v2/account", s.Token, nil)
 	mustOK(t, st, b, &acc)
 	if acc.User.DisplayName != "Pac Runner" {
 		t.Fatalf("display name %q", acc.User.DisplayName)
 	}
 	for name, msg := range map[string]string{
-		"ab":           "3 to 20",
-		"Pac!":         "letters, digits",
-		" Pac":         "start or end",
-		"SystemPac":    "reserved",
-		"Pac​Man": "letters, digits",
+		"ab":        "3 to 20",
+		"Pac!":      "letters, digits",
+		" Pac":      "start or end",
+		"SystemPac": "reserved",
+		"Pac​Man":   "letters, digits",
 	} {
 		st, b = call(t, "PUT", "/v2/account", s.Token, map[string]any{"display_name": name})
 		mustErr(t, st, b, 3, msg)
@@ -200,4 +204,130 @@ func TestServerOnlyRPCs(t *testing.T) {
 	mustErr(t, st, b, 7, "server only")
 	st, b = call(t, "POST", "/v2/rpc/arena_fleet_status?unwrap&http_key="+httpKey, "", map[string]any{})
 	mustOK(t, st, b, nil)
+}
+
+// --- 5.4: profile RPCs ---
+
+type profileResp struct {
+	UserID            string          `json:"user_id"`
+	Username          string          `json:"username"`
+	DisplayName       string          `json:"display_name"`
+	AccountLevel      int             `json:"account_level"`
+	XP                int64           `json:"xp"`
+	EquippedSkin      string          `json:"equipped_skin"`
+	EquippedTrail     string          `json:"equipped_trail"`
+	UnlockedCosmetics []string        `json:"unlocked_cosmetics"`
+	Country           string          `json:"country"`
+	Settings          json.RawMessage `json:"settings"`
+}
+
+// rpc calls a user RPC; Nakama's HTTP gateway takes the payload as a JSON
+// string and returns {"payload": "<json>"}.
+func rpc(t *testing.T, token, id string, payload any) (int, []byte, *profileResp) {
+	t.Helper()
+	b, _ := json.Marshal(payload)
+	st, body := call(t, "POST", "/v2/rpc/"+id, token, string(b))
+	if st != 200 {
+		return st, body, nil
+	}
+	var wrap struct{ Payload string }
+	var p profileResp
+	if json.Unmarshal(body, &wrap) != nil || json.Unmarshal([]byte(wrap.Payload), &p) != nil {
+		t.Fatalf("decode %s", body)
+	}
+	return st, body, &p
+}
+
+func TestProfileGetDefaults(t *testing.T) {
+	s := deviceAuth(t, randomDevice())
+	st, b, p := rpc(t, s.Token, "profile_get", map[string]any{})
+	if p == nil {
+		t.Fatalf("status %d %s", st, b)
+	}
+	if p.UserID == "" || p.Username == "" || p.AccountLevel != 1 || p.XP != 0 || p.EquippedSkin != "default" ||
+		p.EquippedTrail != "none" || len(p.UnlockedCosmetics) != 0 || p.Country != "" || string(p.Settings) != "{}" {
+		t.Fatalf("defaults: %+v (settings %s)", p, p.Settings)
+	}
+}
+
+func TestProfileUpdate(t *testing.T) {
+	s := deviceAuth(t, randomDevice())
+	st, b, p := rpc(t, s.Token, "profile_update", map[string]any{
+		"display_name": "Maze Fox", "country": "DE", "settings": map[string]any{"sfx": 0.4, "haptics": false},
+	})
+	if p == nil {
+		t.Fatalf("status %d %s", st, b)
+	}
+	if p.DisplayName != "Maze Fox" || p.Country != "DE" || string(p.Settings) != `{"sfx":0.4,"haptics":false}` {
+		t.Fatalf("after update: %+v settings %s", p, p.Settings)
+	}
+	_, _, g := rpc(t, s.Token, "profile_get", map[string]any{})
+	if g.DisplayName != "Maze Fox" || g.Country != "DE" || string(g.Settings) != string(p.Settings) {
+		t.Fatalf("profile_get after update: %+v", g)
+	}
+	// Name only: arena fields untouched. Then clear the country.
+	_, _, p = rpc(t, s.Token, "profile_update", map[string]any{"display_name": "Maze Fox 2"})
+	if p.DisplayName != "Maze Fox 2" || p.Country != "DE" {
+		t.Fatalf("name-only update: %+v", p)
+	}
+	_, _, p = rpc(t, s.Token, "profile_update", map[string]any{"country": ""})
+	if p.Country != "" || p.DisplayName != "Maze Fox 2" {
+		t.Fatalf("clear country: %+v", p)
+	}
+}
+
+func TestProfileUpdateRefused(t *testing.T) {
+	s := deviceAuth(t, randomDevice())
+	rpc(t, s.Token, "profile_update", map[string]any{"country": "FR"})
+	for _, c := range []struct {
+		payload any
+		msg     string
+	}{
+		{map[string]any{"xp": 100000}, "bad payload"},
+		{map[string]any{"account_level": 99}, "bad payload"},
+		{map[string]any{"unlocked_cosmetics": []string{"gold"}}, "bad payload"},
+		{map[string]any{"country": "DE", "equipped_skin": "gold"}, "not unlocked"}, // nothing applied
+		{map[string]any{"country": "de"}, "country"},
+		{map[string]any{"display_name": "Moderator"}, "reserved"},
+		{map[string]any{"settings": []int{1}}, "settings"},
+		{map[string]any{"settings": map[string]string{"k": strings.Repeat("x", 2100)}}, "settings"},
+		{map[string]any{}, "nothing to update"},
+	} {
+		st, b, _ := rpc(t, s.Token, "profile_update", c.payload)
+		mustErr(t, st, b, 3, c.msg)
+	}
+	_, _, p := rpc(t, s.Token, "profile_get", map[string]any{})
+	if p.Country != "FR" || p.XP != 0 || p.AccountLevel != 1 || p.EquippedSkin != "default" {
+		t.Fatalf("refused updates changed the profile: %+v", p)
+	}
+}
+
+func TestProfileRPCsNeedUser(t *testing.T) {
+	for _, id := range []string{"profile_get", "profile_update"} {
+		st, b := call(t, "POST", "/v2/rpc/"+id+"?unwrap&http_key="+httpKey, "", map[string]any{"country": "DE"})
+		mustErr(t, st, b, 7, "user only")
+		st, b = call(t, "POST", "/v2/rpc/"+id, "", "{}")
+		if st != 401 {
+			t.Fatalf("%s without auth: status %d %s", id, st, b)
+		}
+	}
+}
+
+func TestSessionRefresh(t *testing.T) {
+	s := deviceAuth(t, randomDevice())
+	var r session
+	st, b := call(t, "POST", "/v2/account/session/refresh", "basic", map[string]string{"token": s.RefreshToken})
+	mustOK(t, st, b, &r)
+	// Tokens issued in the same second are identical (same claims), so the
+	// check is that the refreshed token is valid, not that it differs.
+	if r.Token == "" || r.RefreshToken == "" {
+		t.Fatalf("refresh gave no tokens: %s", b)
+	}
+	if _, body, p := rpc(t, r.Token, "profile_get", map[string]any{}); p == nil {
+		t.Fatalf("refreshed token rejected: %s", body)
+	}
+	st, b = call(t, "POST", "/v2/account/session/refresh", "basic", map[string]string{"token": "garbage"})
+	if st == 200 {
+		t.Fatalf("garbage refresh token accepted: %s", b)
+	}
 }
