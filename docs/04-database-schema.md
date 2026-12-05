@@ -1,6 +1,6 @@
 # 04 — Database Schema
 
-Status: **Approved; Phase 0 created only the `arena` schema + migration table (`migrations/0001_init`)**. Tables arrive with their features (Phase 5+).  ·  AD-5: Nakama's PostgreSQL database, our tables in schema `arena`
+Status: **Approved. Built so far: `0001_init` (schema `arena` + migration table, Phase 0), `0002_player_profile` (Phase 5.2)**. Other tables arrive with their features.  ·  AD-5: Nakama's PostgreSQL database, our tables in schema `arena`
 
 ## 1. Ownership
 
@@ -271,4 +271,4 @@ Leaderboard metadata holds `{level_reached, run_id}` so entries link back to the
 * Backups: nightly `pg_dump` (custom format) + weekly restore test; see `10-deployment-architecture.md`.
 
 ## 7. Migrations
-Plain numbered SQL files (`0001_init.up.sql` / `.down.sql`) applied by `deploy/scripts/migrate.sh` (psql in a one-shot container) before Nakama starts; version tracked in `arena.schema_migration (version int primary key, applied_at timestamptz)`. CI applies up → down → up on an empty database on every change.
+Plain numbered SQL files (`0001_init.up.sql` / `.down.sql`) applied by `deploy/scripts/migrate.sh` (psql in a one-shot container; `up`, `down [N]`, `status`) after Nakama's own migrations and before Nakama starts; each file runs in one transaction with its version row in `arena.schema_migration (version int primary key, applied_at timestamptz)`. `deploy/scripts/migration_test.sh` (CI job `migrations`) applies Nakama's migrations, then up → down one step at a time to 0 → up on an empty database, diffs the `arena` schema dumps, checks that Nakama's tables are untouched, and checks the profile constraints.

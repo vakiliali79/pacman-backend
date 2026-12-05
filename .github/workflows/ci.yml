@@ -23,21 +23,12 @@ jobs:
         run: go build -trimpath -buildmode=plugin -o arena.so .
 
   migrations:
+    # Nakama's tables first (arena references public.users), then
+    # up -> down (one step at a time) -> up, schema diff and constraint checks.
     runs-on: ubuntu-24.04
-    services:
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_PASSWORD: ci
-        ports: ["5432:5432"]
-        options: >-
-          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@v4
-      - name: up -> down -> up
-        env:
-          PGPASSWORD: ci
-        run: |
-          for f in migrations/*.up.sql; do psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f "$f"; done
-          for f in $(ls -r migrations/*.down.sql); do psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f "$f"; done
-          for f in migrations/*.up.sql; do psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f "$f"; done
+      - name: Build the Nakama image with the arena plugin
+        run: ARENA_ENV_FILE=dev.env.example docker compose -f deploy/docker-compose.yml build nakama-migrate
+      - name: Migration test
+        run: deploy/scripts/migration_test.sh

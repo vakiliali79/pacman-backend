@@ -25,6 +25,7 @@ deploy/scripts/dev_up.sh reset    # stop and delete the dev database
 * The first run creates `deploy/dev.env` (git-ignored) from `deploy/dev.env.example` with random secrets.
 * Nakama API on `127.0.0.1:7350`, console on `127.0.0.1:7351`. PostgreSQL has no host port. To reach the API from a phone on the same LAN: `ARENA_BIND=0.0.0.0 deploy/scripts/dev_up.sh` (development only).
 * Behind a TLS-intercepting proxy, pass the CA for the plugin build: `ARENA_BUILD_CA=/path/to/ca.pem deploy/scripts/dev_up.sh`.
+* Migration test (throwaway database, also the CI job): `deploy/scripts/migration_test.sh`.
 * Migrations by hand: `docker compose -f deploy/docker-compose.yml run --rm migrate` (up), or run `deploy/scripts/migrate.sh /migrations down|status` in that container.
 
 Fallback without Docker: `NAKAMA_BIN=/path/to/nakama deploy/scripts/local_stack.sh` (local PostgreSQL + Nakama 3.42.0 built with Go 1.27.3). Secrets for a server: copy `config/nakama.secrets.env.example`; `ARENA_TICKET_SECRET` is required.
