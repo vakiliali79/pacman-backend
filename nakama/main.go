@@ -71,6 +71,9 @@ func InitModule(ctx context.Context, logger runtime.Logger, db *sql.DB, nk runti
 	if err := initializer.RegisterMatchmakerMatched(m.onMatched); err != nil {
 		return err
 	}
+	if err := registerAccountHooks(initializer, env); err != nil {
+		return err
+	}
 	go m.sweeper(logger, nk)
 	logger.Info("arena module loaded")
 	return nil

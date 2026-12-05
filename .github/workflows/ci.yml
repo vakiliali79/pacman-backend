@@ -32,3 +32,17 @@ jobs:
         run: ARENA_ENV_FILE=dev.env.example docker compose -f deploy/docker-compose.yml build nakama-migrate
       - name: Migration test
         run: deploy/scripts/migration_test.sh
+
+  integration:
+    # Full dev stack, then the API integration tests and database checks.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: nakama/go.mod
+          cache-dependency-path: nakama/go.sum
+      - run: deploy/scripts/dev_up.sh
+      - run: deploy/scripts/integration_test.sh -v
+      - if: failure()
+        run: docker compose -f deploy/docker-compose.yml logs

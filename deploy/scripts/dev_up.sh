@@ -4,7 +4,7 @@
 #   deploy/scripts/dev_up.sh down       stop (keeps the database volume)
 #   deploy/scripts/dev_up.sh reset      stop and delete the dev database volume
 # On the first run deploy/dev.env is created from dev.env.example, with each
-# empty value replaced by a random one. Development only.
+# empty *_KEY, *_PASSWORD and *_SECRET value replaced by a random one. Development only.
 # Extra build CA (TLS-intercepting proxy): ARENA_BUILD_CA=/path/to/ca.pem
 set -euo pipefail
 DEPLOY="$(cd "$(dirname "$0")/.." && pwd)"
@@ -22,7 +22,7 @@ esac
 if [ ! -f "$ENV_FILE" ]; then
 	umask 077
 	while IFS= read -r line; do
-		if [[ "$line" =~ ^[A-Z_]+=$ ]]; then
+		if [[ "$line" =~ ^[A-Z_]+_(KEY|PASSWORD|SECRET)=$ ]]; then
 			line="${line}$(openssl rand -hex 24)"
 		fi
 		printf '%s\n' "$line"
