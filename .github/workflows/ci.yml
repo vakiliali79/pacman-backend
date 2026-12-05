@@ -1,0 +1,48 @@
+name: ci
+on:
+  push:
+  pull_request:
+
+jobs:
+  go:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: nakama
+    env:
+      GOTOOLCHAIN: auto   # go.mod pins the toolchain Nakama itself was built with
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: nakama/go.mod
+          cache-dependency-path: nakama/go.sum
+      - run: go vet ./...
+      - run: go test -race ./...
+      - name: Build plugin (same toolchain + nakama-common as the pinned Nakama release)
+        run: go build -trimpath -buildmode=plugin -o arena.so .
+
+  migrations:
+    # Nakama's tables first (arena references public.users), then
+    # up -> down (one step at a time) -> up, schema diff and constraint checks.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the Nakama image with the arena plugin
+        run: ARENA_ENV_FILE=dev.env.example docker compose -f deploy/docker-compose.yml build nakama-migrate
+      - name: Migration test
+        run: deploy/scripts/migration_test.sh
+
+  integration:
+    # Full dev stack, then the API integration tests and database checks.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: nakama/go.mod
+          cache-dependency-path: nakama/go.sum
+      - run: deploy/scripts/dev_up.sh
+      - run: deploy/scripts/integration_test.sh -v
+      - if: failure()
+        run: docker compose -f deploy/docker-compose.yml logs
