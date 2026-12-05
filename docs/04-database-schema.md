@@ -265,10 +265,22 @@ Leaderboard metadata holds `{level_reached, run_id}` so entries link back to the
 
 **Replay verification:** (client Phase 2 note: offline replays name a level *set* such as `classic:v1`, which the verifier expands into the level sequence, and carry one of three difficulty rulesets; leaderboard verification accepts only the default ruleset (Normal) — `ReplayVerifier.allowed_difficulties` — so Easy/Hard runs are rejected with `ruleset_not_allowed` and stay local.) Run row `pending` → Arena Server verifier claims with `UPDATE … SET status='verifying' … WHERE id = (SELECT id … FOR UPDATE SKIP LOCKED LIMIT 1) RETURNING …` (via RPC) → re-simulates → posts verdict → `verified` + leaderboard write, or `rejected` + `audit_event`.
 
+**As built in Phase 7** (migration `0003_progression`, `nakama/internal/runs`): single-player runs only (no online matches yet). Differences from §3:
+* `single_player_run.mode` is `classic`, `arena` or `large_arena` (the modes played offline today); no `daily_day` (Daily Challenge is later). Extra columns: the client's run id (primary key, so a resend is idempotent), `bot_skill`, `claimed_score` (audit only), `verified_score`, `result` (jsonb computed by the verifier), `xp_awarded`, `attempts`, `claimed_at`; CHECK: `status = 'rejected'` exactly when `reject_reason` is set.
+* `replay.sha256` is UNIQUE: a replay is accepted once across all accounts; size ≤ 256 KB.
+* `audit_event` has no link to `match` yet.
+* New `account_transfer (code_hash PK, user_id, created_at, expires_at, used_at)`: sha256 of the code only, 10-minute expiry, single use.
+* `achievement` is seeded with 8 rows by the migration.
+* The verifier is a headless Godot worker (`pacman-client/src/server/verify_main.gd`), not the Arena Server; it uses `run_claim` / `run_verdict` (server key). A claim older than 5 minutes is claimed again; after 3 attempts the run is rejected as `verifier_failed`.
+* Besides the replay check, the verifier recomputes every bot decision (bots are deterministic from seed and slot) and rejects a replay whose recorded bot inputs differ (`bot_mismatch`), and accepts only each mode's own level.
+* Progression (not leaderboards) accepts Easy, Normal and Hard; the leaderboard rule above (Normal only) still applies when leaderboards arrive.
+* The verdict is applied in one transaction (run row locked, attempt checked): stats, achievements, XP after the daily cap (1500 per UTC day), level. A run shorter than 900 ticks is verified with 0 XP (`too_short`).
+
 ## 6. Retention & privacy
 * Match replays kept 30 days (ranked: 90 days); single-player replays of leaderboard-top entries kept while on the board.
 * Account deletion: Nakama `delete account` + `ON DELETE CASCADE / SET NULL` above; anonymised match rows remain for other players' history.
+* As built (Phase 7): `account_delete` deletes replay rows, then the Nakama account; every `arena` table references `public.users` with `ON DELETE CASCADE`. `replay.expires_at` is set (30 days) but no purge job exists yet.
 * Backups: nightly `pg_dump` (custom format) + weekly restore test; see `10-deployment-architecture.md`.
 
 ## 7. Migrations
-Plain numbered SQL files (`0001_init.up.sql` / `.down.sql`) applied by `deploy/scripts/migrate.sh` (psql in a one-shot container; `up`, `down [N]`, `status`) after Nakama's own migrations and before Nakama starts; each file runs in one transaction with its version row in `arena.schema_migration (version int primary key, applied_at timestamptz)`. `deploy/scripts/migration_test.sh` (CI job `migrations`) applies Nakama's migrations, then up → down one step at a time to 0 → up on an empty database, diffs the `arena` schema dumps, checks that Nakama's tables are untouched, and checks the profile constraints.
+Plain numbered SQL files (`0001_init.up.sql` / `.down.sql`) applied by `deploy/scripts/migrate.sh` (psql in a one-shot container; `up`, `down [N]`, `status`) after Nakama's own migrations and before Nakama starts; each file runs in one transaction with its version row in `arena.schema_migration (version int primary key, applied_at timestamptz)`. `deploy/scripts/migration_test.sh` (CI job `migrations`) applies Nakama's migrations, then up → down one step at a time to 0 → up on an empty database, diffs the `arena` schema dumps, checks that Nakama's tables are untouched, and checks the profile constraints and, from 0003, the Phase 7 constraints (cascade, replay uniqueness, rejected reason, stats mode, seeded achievements).
