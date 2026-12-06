@@ -9,7 +9,10 @@
 //   - arena_fleet_status (server-to-server): operator view.
 //   - sweeper goroutine: dead servers / never-started matches -> abort notices.
 //
-// Persistence (arena schema), result ingestion, ratings: later phases.
+// Phase 5: profiles, remote config, account hooks. Phase 7: verified offline
+// runs (XP, levels, stats, achievements), account transfer and deletion,
+// friends (rpc_runs.go, rpc_account.go, rpc_social.go).
+// Online result ingestion and ratings: later phases.
 package main
 
 import (
@@ -66,6 +69,22 @@ func InitModule(ctx context.Context, logger runtime.Logger, db *sql.DB, nk runti
 		"arena_get_active_match": m.rpcGetActiveMatch,
 		"profile_get":            rpcProfileGet,
 		"profile_update":         rpcProfileUpdate,
+		// Phase 7: runs and progression
+		"run_submit":   rpcRunSubmit,
+		"run_status":   rpcRunStatus,
+		"progress_get": rpcProgressGet,
+		"run_claim":    rpcRunClaim,
+		"run_verdict":  rpcRunVerdict,
+		// Phase 7: accounts
+		"account_transfer_create": rpcTransferCreate,
+		"account_transfer_claim":  rpcTransferClaim,
+		"account_delete":          rpcAccountDelete,
+		// Phase 7: friends
+		"friend_list":    rpcFriendList,
+		"friend_add":     rpcFriendAdd,
+		"friend_remove":  rpcFriendRemove,
+		"friend_block":   rpcFriendBlock,
+		"friend_profile": rpcFriendProfile,
 	} {
 		if err := initializer.RegisterRpc(name, fn); err != nil {
 			return err

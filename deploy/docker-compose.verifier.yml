@@ -1,0 +1,22 @@
+# Phase 7 run verifier for the development stacks (never production yet).
+# Add it to a stack with an extra -f, after building the image (it needs the
+# client checkout as a build context, see deploy/verifier.Dockerfile):
+#   deploy/scripts/verifier_build.sh ../pacman-client
+#   docker compose -f deploy/docker-compose.yml [-f deploy/docker-compose.devip.yml] \
+#     -f deploy/docker-compose.verifier.yml up -d verifier
+# It talks to Nakama on the compose network only; no port is published.
+services:
+  verifier:
+    image: pacman-arena/verifier:dev
+    env_file: ${ARENA_ENV_FILE:-dev.env}
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - >-
+        ARENA_HTTP_KEY="$${NAKAMA_RUNTIME_HTTP_KEY}"
+        exec godot --headless --path /app -s src/server/verify_main.gd --
+        --nakama-url=http://nakama:7350
+    restart: unless-stopped
+    mem_limit: 384m
+    cpus: 1.0
+    depends_on:
+      nakama: { condition: service_healthy }

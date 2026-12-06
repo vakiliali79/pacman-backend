@@ -3,7 +3,10 @@
   "latest_client_version": "0.5.0",
   "update_url": "",
   "features": {
-    "google_link": false
+    "google_link": false,
+    "progression": true,
+    "friends": true,
+    "account_transfer": true
   },
   "message": ""
 }
